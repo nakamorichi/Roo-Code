@@ -250,6 +250,22 @@ export const bedrockModels = {
 		inputPrice: 1.35,
 		outputPrice: 5.4,
 	},
+	"deepseek.v3-v1:0": {
+		maxTokens: 8192,
+		contextWindow: 163_840,
+		supportsImages: false,
+		supportsPromptCache: false,
+		inputPrice: 0.58,
+		outputPrice: 1.68,
+	},
+	"qwen.qwen3-coder-480b-a35b-v1:0": {
+		maxTokens: 8192,
+		contextWindow: 262_144,
+		supportsImages: false,
+		supportsPromptCache: false,
+		inputPrice: 0.22,
+		outputPrice: 1.8,
+	},
 	"openai.gpt-oss-20b-1:0": {
 		maxTokens: 8192,
 		contextWindow: 128_000,

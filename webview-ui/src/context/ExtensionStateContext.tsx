@@ -287,7 +287,11 @@ export const ExtensionStateContextProvider: React.FC<{ children: React.ReactNode
 	const [includeTaskHistoryInEnhance, setIncludeTaskHistoryInEnhance] = useState(true)
 
 	const setListApiConfigMeta = useCallback(
-		(value: ProviderSettingsEntry[]) => setState((prevState) => ({ ...prevState, listApiConfigMeta: value })),
+		(value: ProviderSettingsEntry[]) =>
+			setState((prevState) => ({
+				...prevState,
+				listApiConfigMeta: [...value].sort((a, b) => a.name.localeCompare(b.name)),
+			})),
 		[],
 	)
 

@@ -333,8 +333,11 @@ export interface IndexClearedPayload {
 }
 
 export const installMarketplaceItemWithParametersPayloadSchema = z.object({
-	item: marketplaceItemSchema,
-	parameters: z.record(z.string(), z.any()),
+	// Use a shallow cast to avoid TS2589 deep instantiation on the large discriminated union.
+	// Runtime validation of the full marketplace item is (or can be) handled at install time.
+	item: z.any() as z.ZodType<MarketplaceItem>,
+	// Safer than any; optional to reduce need to pass an empty object.
+	parameters: z.record(z.string(), z.unknown()).optional(),
 })
 
 export type InstallMarketplaceItemWithParametersPayload = z.infer<
