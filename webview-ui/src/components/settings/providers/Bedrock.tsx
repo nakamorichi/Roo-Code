@@ -2,7 +2,13 @@ import { useCallback, useState, useEffect } from "react"
 import { Checkbox } from "vscrui"
 import { VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 
-import { type ProviderSettings, type ModelInfo, BEDROCK_REGIONS, BEDROCK_1M_CONTEXT_MODEL_IDS } from "@roo-code/types"
+import {
+	type ProviderSettings,
+	type ModelInfo,
+	BEDROCK_REGIONS,
+	BEDROCK_1M_CONTEXT_MODEL_IDS,
+	canonicalizeBedrockModelId,
+} from "@roo-code/types"
 
 import { useAppTranslation } from "@src/i18n/TranslationContext"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StandardTooltip } from "@src/components/ui"
@@ -20,8 +26,10 @@ export const Bedrock = ({ apiConfiguration, setApiConfigurationField, selectedMo
 	const [awsEndpointSelected, setAwsEndpointSelected] = useState(!!apiConfiguration?.awsBedrockEndpointEnabled)
 
 	// Check if the selected model supports 1M context (Claude Sonnet 4 / 4.5)
-	const supports1MContextBeta =
-		!!apiConfiguration?.apiModelId && BEDROCK_1M_CONTEXT_MODEL_IDS.includes(apiConfiguration.apiModelId as any)
+	const resolvedModelId = apiConfiguration?.awsCustomArn
+		? (canonicalizeBedrockModelId(apiConfiguration.awsCustomArn) ?? apiConfiguration?.apiModelId)
+		: apiConfiguration?.apiModelId
+	const supports1MContextBeta = !!resolvedModelId && BEDROCK_1M_CONTEXT_MODEL_IDS.includes(resolvedModelId as any)
 
 	// Update the endpoint enabled state when the configuration changes
 	useEffect(() => {

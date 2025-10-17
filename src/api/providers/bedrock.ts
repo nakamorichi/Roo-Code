@@ -22,6 +22,7 @@ import {
 	BEDROCK_DEFAULT_CONTEXT,
 	AWS_INFERENCE_PROFILE_MAPPING,
 	BEDROCK_1M_CONTEXT_MODEL_IDS,
+	canonicalizeBedrockModelId,
 } from "@roo-code/types"
 
 import { ApiStream } from "../transform/stream"
@@ -847,7 +848,7 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 			if (originalModelId && result.modelId !== originalModelId) {
 				// If the model ID changed after parsing, it had a region prefix
 				let prefix = originalModelId.replace(result.modelId, "")
-				result.crossRegionInference = AwsBedrockHandler.isSystemInferenceProfile(prefix)
+				result.crossRegionInference = AwsBedrockHandler.isSystemInferenceProfile(prefix, result.modelId)
 			}
 
 			// Check if region in ARN matches provided region (if specified)
@@ -883,6 +884,11 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 				// Remove the inference profile prefix from the model ID
 				return modelId.substring(inferenceProfile.length)
 			}
+		}
+
+		const canonicalModelId = canonicalizeBedrockModelId(modelId)
+		if (canonicalModelId) {
+			return canonicalModelId
 		}
 
 		// Return the model ID as-is for all other cases
@@ -1056,10 +1062,17 @@ export class AwsBedrockHandler extends BaseProvider implements SingleCompletionH
 		return undefined
 	}
 
-	private static isSystemInferenceProfile(prefix: string): boolean {
+	private static isSystemInferenceProfile(prefix: string, baseModelId?: string): boolean {
 		// Check if the prefix is defined in AWS_INFERENCE_PROFILE_MAPPING
 		for (const [_, inferenceProfile] of AWS_INFERENCE_PROFILE_MAPPING) {
 			if (prefix === inferenceProfile) {
+				return true
+			}
+		}
+
+		if (prefix && baseModelId) {
+			const combinedId = `${prefix}${baseModelId}`
+			if (canonicalizeBedrockModelId(combinedId) === baseModelId) {
 				return true
 			}
 		}

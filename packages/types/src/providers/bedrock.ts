@@ -434,6 +434,31 @@ export const bedrockModels = {
 	},
 } as const satisfies Record<string, ModelInfo>
 
+let cachedCanonicalSuffixes: string[] | undefined
+
+const getBedrockKnownModelIdSuffixes = (): string[] => {
+	if (!cachedCanonicalSuffixes) {
+		const knownSuffixes = new Set<string>([...Object.keys(bedrockModels), ...BEDROCK_1M_CONTEXT_MODEL_IDS])
+		cachedCanonicalSuffixes = Array.from(knownSuffixes).sort((a, b) => b.length - a.length)
+	}
+	return cachedCanonicalSuffixes
+}
+
+export const canonicalizeBedrockModelId = (modelId?: string | null): string | undefined => {
+	if (!modelId) return undefined
+
+	// Extract the resource segment when an ARN is provided
+	const resourceId = modelId.includes("/") ? modelId.substring(modelId.lastIndexOf("/") + 1) : modelId
+
+	for (const knownId of getBedrockKnownModelIdSuffixes()) {
+		if (resourceId.endsWith(knownId)) {
+			return knownId
+		}
+	}
+
+	return undefined
+}
+
 export const BEDROCK_DEFAULT_TEMPERATURE = 0.3
 
 export const BEDROCK_MAX_TOKENS = 4096

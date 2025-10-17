@@ -56,6 +56,7 @@ import {
 	qwenCodeModels,
 	vercelAiGatewayDefaultModelId,
 	BEDROCK_1M_CONTEXT_MODEL_IDS,
+	canonicalizeBedrockModelId,
 	deepInfraDefaultModelId,
 } from "@roo-code/types"
 
@@ -189,28 +190,33 @@ function getSelectedModel({
 			return { id, info }
 		}
 		case "bedrock": {
-			const id = apiConfiguration.apiModelId ?? bedrockDefaultModelId
-			const baseInfo = bedrockModels[id as keyof typeof bedrockModels]
+			const configuredId = apiConfiguration.apiModelId ?? bedrockDefaultModelId
+			const canonicalId = apiConfiguration.awsCustomArn
+				? canonicalizeBedrockModelId(apiConfiguration.awsCustomArn)
+				: undefined
+			const effectiveId = canonicalId ?? configuredId
+			const baseInfo = bedrockModels[effectiveId as keyof typeof bedrockModels]
 
-			// Special case for custom ARN.
-			if (id === "custom-arn") {
+			if (baseInfo) {
+				const use1MContext =
+					BEDROCK_1M_CONTEXT_MODEL_IDS.includes(effectiveId as any) && apiConfiguration.awsBedrock1MContext
+				const info: ModelInfo = use1MContext
+					? {
+							...baseInfo,
+							contextWindow: 1_000_000,
+						}
+					: baseInfo
+				return { id: configuredId, info }
+			}
+
+			if (configuredId === "custom-arn") {
 				return {
-					id,
+					id: configuredId,
 					info: { maxTokens: 5000, contextWindow: 128_000, supportsPromptCache: false, supportsImages: true },
 				}
 			}
 
-			// Apply 1M context for Claude Sonnet 4 / 4.5 when enabled
-			if (BEDROCK_1M_CONTEXT_MODEL_IDS.includes(id as any) && apiConfiguration.awsBedrock1MContext && baseInfo) {
-				// Create a new ModelInfo object with updated context window
-				const info: ModelInfo = {
-					...baseInfo,
-					contextWindow: 1_000_000,
-				}
-				return { id, info }
-			}
-
-			return { id, info: baseInfo }
+			return { id: configuredId, info: baseInfo }
 		}
 		case "vertex": {
 			const id = apiConfiguration.apiModelId ?? vertexDefaultModelId
