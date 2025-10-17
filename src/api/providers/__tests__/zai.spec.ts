@@ -222,7 +222,14 @@ describe("ZAiHandler", () => {
 			const firstChunk = await stream.next()
 
 			expect(firstChunk.done).toBe(false)
-			expect(firstChunk.value).toEqual({ type: "usage", inputTokens: 10, outputTokens: 20 })
+			expect(firstChunk.value).toEqual({
+				type: "usage",
+				inputTokens: 10,
+				outputTokens: 20,
+				cacheWriteTokens: 0,
+				cacheReadTokens: 0,
+				totalCost: expect.any(Number),
+			})
 		})
 
 		it("createMessage should pass correct parameters to Z AI client", async () => {
@@ -261,6 +268,134 @@ describe("ZAiHandler", () => {
 				}),
 				undefined,
 			)
+		})
+
+		it("should extract and report cached tokens from ZAI usage", async () => {
+			const modelId: InternationalZAiModelId = "glm-4.5"
+			const handlerWithModel = new ZAiHandler({
+				apiModelId: modelId,
+				zaiApiKey: "test-zai-api-key",
+				zaiApiLine: "international",
+			})
+
+			mockCreate.mockImplementationOnce(() => {
+				return {
+					[Symbol.asyncIterator]: () => ({
+						next: vitest
+							.fn()
+							.mockResolvedValueOnce({
+								done: false,
+								value: {
+									choices: [{ delta: {} }],
+									usage: {
+										prompt_tokens: 100,
+										completion_tokens: 50,
+										prompt_tokens_details: {
+											cached_tokens: 25,
+										},
+									},
+								},
+							})
+							.mockResolvedValueOnce({ done: true }),
+					}),
+				}
+			})
+
+			const stream = handlerWithModel.createMessage("system prompt", [])
+			const firstChunk = await stream.next()
+
+			expect(firstChunk.done).toBe(false)
+			expect(firstChunk.value).toEqual({
+				type: "usage",
+				inputTokens: 100,
+				outputTokens: 50,
+				cacheWriteTokens: 0,
+				cacheReadTokens: 25,
+				totalCost: expect.any(Number),
+			})
+		})
+
+		it("should handle usage without cached tokens gracefully", async () => {
+			const modelId: InternationalZAiModelId = "glm-4.5"
+			const handlerWithModel = new ZAiHandler({
+				apiModelId: modelId,
+				zaiApiKey: "test-zai-api-key",
+				zaiApiLine: "international",
+			})
+
+			mockCreate.mockImplementationOnce(() => {
+				return {
+					[Symbol.asyncIterator]: () => ({
+						next: vitest
+							.fn()
+							.mockResolvedValueOnce({
+								done: false,
+								value: {
+									choices: [{ delta: {} }],
+									usage: {
+										prompt_tokens: 100,
+										completion_tokens: 50,
+										// No prompt_tokens_details
+									},
+								},
+							})
+							.mockResolvedValueOnce({ done: true }),
+					}),
+				}
+			})
+
+			const stream = handlerWithModel.createMessage("system prompt", [])
+			const firstChunk = await stream.next()
+
+			expect(firstChunk.done).toBe(false)
+			expect(firstChunk.value).toEqual({
+				type: "usage",
+				inputTokens: 100,
+				outputTokens: 50,
+				cacheWriteTokens: 0,
+				cacheReadTokens: 0,
+				totalCost: expect.any(Number),
+			})
+		})
+
+		it("should handle missing usage object gracefully", async () => {
+			const modelId: InternationalZAiModelId = "glm-4.5"
+			const handlerWithModel = new ZAiHandler({
+				apiModelId: modelId,
+				zaiApiKey: "test-zai-api-key",
+				zaiApiLine: "international",
+			})
+
+			mockCreate.mockImplementationOnce(() => {
+				return {
+					[Symbol.asyncIterator]: () => ({
+						next: vitest
+							.fn()
+							.mockResolvedValueOnce({
+								done: false,
+								value: {
+									choices: [{ delta: { content: "test response" } }],
+									// No usage object
+								},
+							})
+							.mockResolvedValueOnce({ done: true }),
+					}),
+				}
+			})
+
+			const stream = handlerWithModel.createMessage("system prompt", [])
+			const chunks = []
+
+			for await (const chunk of stream) {
+				chunks.push(chunk)
+			}
+
+			// Should only have the text chunk, no usage chunk
+			expect(chunks).toHaveLength(1)
+			expect(chunks[0]).toEqual({
+				type: "text",
+				text: "test response",
+			})
 		})
 	})
 })
